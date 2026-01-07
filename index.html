@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Bếp Mẹ Đảm</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Lexend:wght@400;700&display=swap');
+        body, html { height: 100%; overflow: hidden; font-family: 'Lexend', sans-serif; background: #f8fafc; margin: 0; }
+        .app-container { height: 100vh; display: flex; flex-direction: column; max-width: 500px; margin: 0 auto; background: white; }
+        .scroll-area { flex: 1; overflow-y: auto; padding: 15px; }
+        .tab-active { color: #059669 !important; border-bottom: 3px solid #059669 !important; }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <header class="bg-[#065f46] text-white p-5 shrink-0 shadow-md">
+            <div class="flex justify-between items-center">
+                <h1 class="text-lg font-bold">Bếp Mẹ Đảm</h1>
+                <div class="bg-white/20 px-4 py-2 rounded-xl border border-white/30 text-right">
+                    <span id="remaining" class="text-xl font-black text-emerald-300">120.000đ</span>
+                </div>
+            </div>
+        </header>
+
+        <nav class="flex bg-white shrink-0 border-b">
+            <button onclick="switchTab('daily')" id="t-daily" class="flex-1 py-4 text-sm font-bold tab-active">Chi tiêu</button>
+            <button onclick="switchTab('ai')" id="t-ai" class="flex-1 py-4 text-sm font-bold text-slate-400">Gợi ý 120k</button>
+            <button onclick="switchTab('cal')" id="t-cal" class="flex-1 py-4 text-sm font-bold text-slate-400">Lịch</button>
+        </nav>
+
+        <div class="scroll-area">
+            <div id="c-daily">
+                <div class="bg-slate-50 p-4 rounded-2xl mb-4 border border-slate-200">
+                    <input id="in-name" type="text" placeholder="Tên món..." class="w-full p-3 rounded-xl mb-2 border outline-none text-sm">
+                    <div class="flex gap-2">
+                        <input id="in-price" type="number" placeholder="Giá" class="flex-1 p-3 rounded-xl border outline-none text-sm font-bold">
+                        <button onclick="addItem()" class="bg-emerald-700 text-white px-6 rounded-xl font-bold active:scale-95">Thêm</button>
+                    </div>
+                </div>
+                <div id="list" class="space-y-2"></div>
+            </div>
+
+            <div id="c-ai" class="hidden">
+                <div class="bg-emerald-50 p-6 rounded-3xl border border-emerald-100 mb-4 text-center">
+                    <h3 class="font-bold text-emerald-800 mb-3 text-sm uppercase tracking-wider">Thực đơn cả ngày</h3>
+                    <p id="menu-text" class="text-slate-700 font-semibold leading-relaxed text-lg italic">Đang chọn món ngon cho mẹ...</p>
+                </div>
+                <button onclick="genMenu()" class="w-full py-4 bg-slate-800 text-white rounded-2xl font-bold shadow-lg">Đổi thực đơn khác</button>
+            </div>
+
+            <div id="c-cal" class="hidden">
+                <div class="bg-white p-2 rounded-2xl border">
+                    <div id="grid" class="grid grid-cols-7 gap-2"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let data = JSON.parse(localStorage.getItem('bep_v5')) || [];
+        const menus = [
+            "Sáng: Bánh mỳ trứng. Cả ngày: Thịt kho tàu, rau cải chíp luộc, canh cà chua trứng.",
+            "Sáng: Xôi xéo. Trưa & Tối: Cá cam kho tộ, rau muống luộc dầm sấu, trứng rán.",
+            "Cả ngày 120k: Gà rang gừng, canh bí xanh nấu tôm, đậu phụ sốt cà chua."
+        ];
+
+        function switchTab(tabId) {
+            // Danh sách các id cần xử lý
+            const ids = ['daily', 'ai', 'cal'];
+            
+            ids.forEach(id => {
+                // Ẩn tất cả nội dung
+                document.getElementById('c-' + id).classList.add('hidden');
+                // Đưa màu nút về mặc định
+                document.getElementById('t-' + id).classList.remove('tab-active');
+                document.getElementById('t-' + id).classList.add('text-slate-400');
+            });
+
+            // Hiện nội dung tab được chọn
+            document.getElementById('c-' + tabId).classList.remove('hidden');
+            // Làm nổi bật nút được chọn
+            document.getElementById('t-' + tabId).classList.add('tab-active');
+            document.getElementById('t-' + tabId).classList.remove('text-slate-400');
+
+            // Gọi hàm bổ trợ
+            if(tabId === 'ai') genMenu();
+            if(tabId === 'cal') renderCal();
+        }
+
+        function addItem() {
+            const n = document.getElementById('in-name').value;
+            const p = parseInt(document.getElementById('in-price').value);
+            if(!n || !p) return;
+            data.push({ id: Date.now(), n, p });
+            save();
+            document.getElementById('in-name').value = '';
+            document.getElementById('in-price').value = '';
+        }
+
+        function save() {
+            localStorage.setItem('bep_v5', JSON.stringify(data));
+            render();
+        }
+
+        function render() {
+            const l = document.getElementById('list');
+            const total = data.reduce((s, e) => s + e.p, 0);
+            document.getElementById('remaining').innerText = (120000 - total).toLocaleString() + 'đ';
+            l.innerHTML = data.map(e => `
+                <div class="bg-white p-4 rounded-xl flex justify-between border shadow-sm items-center">
+                    <span class="font-bold text-slate-700 text-sm">${e.n}</span>
+                    <div class="flex gap-4">
+                        <span class="text-emerald-700 font-black">${e.p.toLocaleString()}đ</span>
+                        <button onclick="del(${e.id})" class="text-slate-300"><i class="fas fa-times-circle text-lg"></i></button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function del(id) { data = data.filter(e => e.id !== id); save(); }
+        function genMenu() { document.getElementById('menu-text').innerText = menus[Math.floor(Math.random()*menus.length)]; }
+        function renderCal() {
+            document.getElementById('grid').innerHTML = Array.from({length:31}, (_,i) => `
+                <div class="aspect-square flex items-center justify-center bg-slate-50 rounded-lg border text-[10px] font-bold text-slate-400">${i+1}</div>
+            `).join('');
+        }
+        
+        // Khởi tạo hiển thị lần đầu
+        render();
+    </script>
+</body>
+</html>
